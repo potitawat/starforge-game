@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#090822">
+    <meta name="description" content="STARFORGE เกมลากวางสร้างหุ่นยนต์และปล่อยจรวดสำหรับมือถือและแท็บเล็ต">
+    <title>STARFORGE — Identity Lab</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./game.js" defer></script>
+  </head>
+  <body>
+    <div class="nebula" aria-hidden="true"></div>
+    <header class="bar">
+      <div class="brand">STAR<span>FORGE</span><small>IDENTITY LAB</small></div>
+      <nav class="controls" aria-label="Game controls">
+        <button id="lang" class="chip">EN</button>
+        <button id="music" class="chip active" aria-pressed="true">♫</button>
+        <button id="voice" class="chip active" aria-pressed="true">VOICE</button>
+        <button id="fx" class="chip active" aria-pressed="true">FX</button>
+      </nav>
+    </header>
+    <main>
+      <section class="brief">
+        <p class="tag" id="tag">ภารกิจ 01 / IDENTITY ASSEMBLY</p>
+        <h1 id="title">สร้างหุ่นยนต์<br><span>พิชิตจักรวาล</span></h1>
+        <p class="lead" id="lead">เลือกตัวตน แล้วลากโมดูลพลังงานเข้าสู่ตำแหน่งที่ตรงกัน เพื่อเปิดระบบปล่อยจรวด</p>
+        <div class="setting">
+          <label id="palette-label">สีพลังงาน</label>
+          <div id="palette" class="choices" aria-label="Energy color">
+            <button class="swatch active" data-color="#24e9ff" style="--tone:#24e9ff" aria-label="Cyan"></button>
+            <button class="swatch" data-color="#ff3de8" style="--tone:#ff3de8" aria-label="Magenta"></button>
+            <button class="swatch" data-color="#ffc53d" style="--tone:#ffc53d" aria-label="Solar"></button>
+          </div>
+        </div>
+        <div class="setting">
+          <label id="pilot-label">รหัสนักบิน</label>
+          <div id="pilot" class="choices" aria-label="Pilot callsign">
+            <button class="call active" data-name="NOVA">NOVA</button>
+            <button class="call" data-name="PULSE">PULSE</button>
+            <button class="call" data-name="ORBIT">ORBIT</button>
+          </div>
+        </div>
+      </section>
+      <section class="deck" aria-label="Game arena">
+        <div class="hud">
+          <span id="status">ลากโมดูลไปยังส่วนของหุ่นยนต์</span>
+          <strong id="score">0 / 4</strong>
+        </div>
+        <canvas id="game" width="720" height="820" aria-label="ลากชิ้นส่วนหุ่นยนต์"></canvas>
+        <button class="launch" id="start">เริ่มภารกิจ</button>
+        <article id="complete" class="complete" hidden>
+          <p id="badge">MISSION COMPLETE</p>
+          <h2 id="award">NOVA ได้รับตรา<br>ROCKET ENGINEER</h2>
+          <button id="again">เล่นอีกครั้ง</button>
+        </article>
+      </section>
+    </main>
+    <p class="tip" id="tip">ใช้หูฟังเพื่อประสบการณ์เสียงที่ดีที่สุด · เล่นได้ด้วยนิ้วสัมผัส</p>
+    <div id="announce" class="sr" aria-live="polite"></div>
+  </body>
+</html>
