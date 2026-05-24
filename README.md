@@ -1,6 +1,6 @@
-# STARFORGE — Identity Lab
+# STARFORGE — Consequence Protocol
 
-เกมเว็บลากวางสำหรับมือถือ/แท็บเล็ต: สร้างตัวตนหุ่นยนต์ ติดตั้งโมดูล และปล่อยจรวดพร้อมภาพแสง/เสียง/เสียงพูดไทยหรืออังกฤษ
+เกมวางแผนภารกิจอวกาศสำหรับมือถือ/แท็บเล็ต: เลือก Loadout ด้วยการลากวาง บริหารทรัพยากร รับผลสืบเนื่องจากการตัดสินใจ และค้นพบตอนจบหลายรูปแบบ พร้อมภาพแสง/เสียง/เสียงพูดไทยหรืออังกฤษ
 
 ## Run locally
 
@@ -26,6 +26,6 @@ gh repo create starforge-game --public --source=. --remote=origin --push
 
 ## Design constraints
 
-- ไม่มี external dependency หรือ asset เสียงขนาดใหญ่: animation วาดด้วย Canvas และเสียงเอฟเฟกต์สร้างด้วย Web Audio
+- ไม่มี external dependency หรือ asset เสียงขนาดใหญ่: เส้นทางและ animation วาดด้วย Canvas ส่วนเหตุการณ์ถูกขับด้วยข้อมูลเงื่อนไขใน JavaScript
 - เสียงพูดใช้ `SpeechSynthesis` ของ browser; คุณภาพ/เสียงภาษาไทยขึ้นกับอุปกรณ์
 - บันทึกเฉพาะสถานะ session ปัจจุบัน ไม่มีบัญชี ไม่มีการส่งข้อมูลส่วนบุคคล

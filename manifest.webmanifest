@@ -1,11 +1,11 @@
 {
-  "name": "STARFORGE — Identity Lab",
+  "name": "STARFORGE — Consequence Protocol",
   "short_name": "STARFORGE",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#050613",
   "theme_color": "#090822",
-  "description": "Build a robot identity and launch a neon rocket.",
+  "description": "A strategic space expedition where every decision has consequences.",
   "icons": [
     { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

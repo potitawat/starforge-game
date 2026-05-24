@@ -1,188 +1,377 @@
 (() => {
-  const canvas = document.querySelector("#game");
+  const canvas = document.getElementById("game");
   const context = canvas.getContext("2d");
   const width = canvas.width;
   const height = canvas.height;
-  const elements = Object.fromEntries(["lang", "music", "voice", "fx", "tag", "title", "lead", "palette-label", "pilot-label", "status", "score", "start", "complete", "award", "again", "tip", "announce"].map(id => [id, document.getElementById(id)]));
-  const copy = {
+  const ids = ["lang", "music", "voice", "fx", "tag", "title", "lead", "palette-label", "pilot-label", "resource-title", "log-title", "log", "status", "phase", "start", "deploy", "setup-actions", "decision", "chapter", "event-title", "event-text", "options", "complete", "result-kicker", "award", "summary", "again", "tip", "announce", "stats"];
+  const ui = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+  const statKeys = ["fuel", "hull", "crew", "energy", "intel", "trust"];
+  const baseStats = { fuel: 6, hull: 6, crew: 6, energy: 6, intel: 0, trust: 0 };
+  const statNames = {
+    th: { fuel: "เชื้อเพลิง", hull: "โครงยาน", crew: "ลูกเรือ", energy: "พลังงาน", intel: "ข้อมูล", trust: "ความเชื่อใจ" },
+    en: { fuel: "FUEL", hull: "HULL", crew: "CREW", energy: "ENERGY", intel: "INTEL", trust: "TRUST" }
+  };
+  const words = {
     th: {
-      tag: "ภารกิจ 01 / IDENTITY ASSEMBLY", title: "สร้างหุ่นยนต์<br><span>พิชิตจักรวาล</span>",
-      lead: "เลือกตัวตน แล้วลากโมดูลพลังงานเข้าสู่ตำแหน่งที่ตรงกัน เพื่อเปิดระบบปล่อยจรวด",
-      palette: "สีพลังงาน", pilot: "รหัสนักบิน", status: "ลากโมดูลไปยังส่วนของหุ่นยนต์",
-      start: "เริ่มภารกิจ", again: "เล่นอีกครั้ง", tip: "ใช้หูฟังเพื่อประสบการณ์เสียงที่ดีที่สุด · เล่นได้ด้วยนิ้วสัมผัส",
-      modules: { crest: "ตราสัญลักษณ์", optic: "ระบบมองเห็น", core: "แกนพลังงาน", thrust: "เครื่องขับดัน" },
-      correct: "ติดตั้งสำเร็จ", retry: "ลองตำแหน่งอื่น", complete: "ประกอบสำเร็จ! พร้อมปล่อยจรวด", launch: "พร้อมออกเดินทาง!",
-      award: name => `${name} ได้รับตรา<br>ROCKET ENGINEER`
+      tag: "ภารกิจเชิงกลยุทธ์ / ระดับผู้บัญชาการ", title: "ทุกการเลือก<br><span>ทิ้งร่องรอย</span>",
+      lead: "กำหนดตัวตน เลือกสัมภาระจำกัด และนำลูกเรือผ่านเหตุการณ์ที่การตัดสินใจเก่าจะย้อนกลับมามีผล",
+      palette: "สีสัญญาณยาน", pilot: "รหัสผู้บัญชาการ", resource: "ทรัพยากรภารกิจ", log: "บันทึกผลกระทบ",
+      empty: "เลือก Loadout แล้วผลลัพธ์ของคำสั่งทุกครั้งจะถูกบันทึกที่นี่", idle: "เตรียมจำลองภารกิจ",
+      build: "ลากโมดูล 3 จาก 6 ชิ้นลงช่องบรรทุก", start: "เริ่มวางแผน", deploy: "ยืนยันและปล่อยยาน",
+      chapter: turn => `ช่วงที่ ${turn} / 5`, ended: "สิ้นสุดภารกิจ", replay: "เริ่มภารกิจใหม่",
+      selected: "ติดตั้งสัมภาระ", slot: "ช่องบรรทุก", locked: "ล็อก: ", consequence: "ผลสืบเนื่อง",
+      tip: "ลากอุปกรณ์ลงช่องบรรทุก 3 ช่อง · ทางเลือกถูกปลดล็อกหรือปิดกั้นจากคำสั่งก่อนหน้า",
+      ending: "บทสรุปภารกิจ", lost: "MISSION COLLAPSED"
     },
     en: {
-      tag: "MISSION 01 / IDENTITY ASSEMBLY", title: "BUILD A ROBOT<br><span>LAUNCH THE FUTURE</span>",
-      lead: "Choose an identity, then drag every energy module into its matching socket to unlock launch.",
-      palette: "ENERGY COLOR", pilot: "PILOT CALLSIGN", status: "Drag modules into the robot sockets",
-      start: "START MISSION", again: "PLAY AGAIN", tip: "Headphones recommended · Touch controls enabled",
-      modules: { crest: "CREST", optic: "VISION", core: "POWER CORE", thrust: "THRUSTER" },
-      correct: "Module installed", retry: "Try another socket", complete: "Assembly complete! Launch unlocked", launch: "Ready for launch!",
-      award: name => `${name} EARNED<br>ROCKET ENGINEER`
+      tag: "STRATEGIC EXPEDITION / COMMAND LEVEL", title: "EVERY CHOICE<br><span>LEAVES A TRACE</span>",
+      lead: "Define your identity, commit a limited loadout, and lead a crew through events where earlier decisions return with consequences.",
+      palette: "SHIP SIGNAL", pilot: "COMMANDER CALLSIGN", resource: "MISSION RESOURCES", log: "CONSEQUENCE LOG",
+      empty: "Commit a loadout. Every command and consequence will be recorded here.", idle: "Prepare mission simulation",
+      build: "Drag 3 of 6 modules into payload bays", start: "BEGIN PLANNING", deploy: "COMMIT & LAUNCH",
+      chapter: turn => `PHASE ${turn} / 5`, ended: "Mission concluded", replay: "NEW MISSION",
+      selected: "Loadout committed", slot: "PAYLOAD BAY", locked: "LOCKED: ", consequence: "CONSEQUENCE",
+      tip: "Drag modules into 3 payload bays · Earlier decisions unlock and block later options",
+      ending: "MISSION OUTCOME", lost: "MISSION COLLAPSED"
     }
   };
-  const slots = [
-    { id: "crest", icon: "◆", x: 360, y: 177, w: 104, h: 58 },
-    { id: "optic", icon: "◉", x: 360, y: 270, w: 172, h: 64 },
-    { id: "core", icon: "✦", x: 360, y: 405, w: 130, h: 88 },
-    { id: "thrust", icon: "▲", x: 360, y: 549, w: 166, h: 64 }
+  const modules = [
+    { id: "shield", icon: "◈", th: "เกราะไอออน", en: "ION SHIELD", delta: { hull: 3, energy: -1 }, hint: { th: "+โครงยาน · -พลังงาน", en: "+HULL · -ENERGY" } },
+    { id: "reactor", icon: "⚡", th: "แกนควอนตัม", en: "QUANTUM CORE", delta: { energy: 3, hull: -1 }, hint: { th: "+พลังงาน · เสี่ยงไม่เสถียร", en: "+ENERGY · VOLATILE" } },
+    { id: "drone", icon: "◎", th: "โดรนข่าวกรอง", en: "RECON DRONE", delta: { intel: 2, energy: -1 }, hint: { th: "+ข้อมูล · -พลังงาน", en: "+INTEL · -ENERGY" } },
+    { id: "archive", icon: "◇", th: "คลังการทูต", en: "DIPLOMATIC ARCHIVE", delta: { trust: 2, fuel: -1 }, hint: { th: "+ความเชื่อใจ · -เชื้อเพลิง", en: "+TRUST · -FUEL" } },
+    { id: "medbay", icon: "✚", th: "เมดเบย์ชีวภาพ", en: "BIO MEDBAY", delta: { crew: 2, energy: -1 }, hint: { th: "+ลูกเรือ · -พลังงาน", en: "+CREW · -ENERGY" } },
+    { id: "reserve", icon: "▲", th: "ถังสำรอง", en: "FUEL RESERVE", delta: { fuel: 3, trust: -1 }, hint: { th: "+เชื้อเพลิง · -ภาพลักษณ์", en: "+FUEL · -TRUST" } }
+  ];
+  const events = [
+    {
+      title: { th: "พายุสุริยะฉีกเส้นทาง", en: "A SOLAR STORM SHREDS THE ROUTE" },
+      text: { th: "คลื่นรังสีจะกระแทกยานในไม่กี่นาที การตัดสินใจแรกจะกำหนดเวลาที่เหลือทั้งหมด", en: "Radiation will strike within minutes. Your first command sets the cost of the voyage." },
+      options: [
+        { label: { th: "เปิดเกราะรับคลื่นตรง ๆ", en: "Hold course behind the shield" }, need: { module: "shield" }, lock: { th: "ต้องมีเกราะไอออน", en: "Ion Shield required" }, effect: { fuel: -1, hull: 1 }, flag: "protected" },
+        { label: { th: "อัดพลังแกนควอนตัมฝ่าพายุ", en: "Overcharge through the storm" }, need: { module: "reactor" }, lock: { th: "ต้องมีแกนควอนตัม", en: "Quantum Core required" }, effect: { energy: 2, hull: -1 }, flag: "volatile" },
+        { label: { th: "อ้อมเส้นทางเพื่อเลี่ยงความเสี่ยง", en: "Burn fuel for a safe detour" }, effect: { fuel: -2, crew: -1 }, flag: "late" }
+      ]
+    },
+    {
+      title: { th: "สถานีร้างส่งสัญญาณขอชีวิต", en: "A DERELICT STATION TRANSMITS SOS" },
+      text: { th: "มีผู้รอดชีวิต แต่วงโคจรกำลังพัง คุณช่วยคน เก็บข้อมูล หรือฉวยโอกาสได้เพียงอย่างเดียว", en: "Survivors remain aboard, but orbit is collapsing. You can save people, retrieve evidence, or exploit the wreck." },
+      options: [
+        { label: { th: "รับผู้รอดชีวิตขึ้นยาน", en: "Evacuate the survivors" }, need: { stat: "energy", min: 4 }, lock: { th: "ต้องมีพลังงานอย่างน้อย 4", en: "Requires ENERGY 4" }, effect: { fuel: -1, crew: 2, trust: 2 }, flag: "rescued" },
+        { label: { th: "ส่งโดรนชิงกล่องข้อมูล", en: "Send a drone for the black box" }, need: { module: "drone" }, lock: { th: "ต้องมีโดรนข่าวกรอง", en: "Recon Drone required" }, effect: { energy: -1, intel: 3, trust: -1 }, flag: "blackbox" },
+        { label: { th: "รื้อเชื้อเพลิงแล้วจากไป", en: "Strip its fuel and leave" }, effect: { fuel: 3, trust: -2 }, flag: "exploited" }
+      ]
+    },
+    {
+      title: { th: "ดวงจันทร์น้ำแข็งปนเปื้อน", en: "THE ICE MOON IS CONTAMINATED" },
+      text: { th: "แหล่งพลังงานใต้ผิวดาวติดเชื้อจุลชีพใหม่ ความรู้ ทรัพยากร และความปลอดภัยชนกัน", en: "An energy source is infected by unknown life. Knowledge, resources, and crew safety conflict." },
+      options: [
+        { label: { th: "วิเคราะห์เชื้อและสร้างวิธีรักษา", en: "Study the organism and develop care" }, need: { module: "medbay" }, lock: { th: "ต้องมีเมดเบย์ชีวภาพ", en: "Bio Medbay required" }, effect: { energy: -1, intel: 2, trust: 1 }, flag: "cure" },
+        { label: { th: "ขุดคริสตัลป้อนระบบขับเคลื่อน", en: "Extract crystals for propulsion" }, need: { stat: "energy", min: 4 }, lock: { th: "ต้องมีพลังงานอย่างน้อย 4", en: "Requires ENERGY 4" }, effect: { fuel: 2, hull: -1, trust: -1 }, flag: "extracted" },
+        { label: { th: "ปันส่วนและผ่านไปโดยไม่แตะต้อง", en: "Ration supplies and move on" }, effect: { fuel: 1, crew: -2 }, flag: "rationed" }
+      ]
+    },
+    {
+      title: { th: "อารยธรรมแรกขวางประตูดาว", en: "FIRST CONTACT GUARDS THE GATE" },
+      text: { th: "ผู้พิทักษ์ถามว่ามนุษย์นำสิ่งใดมาสู่ระบบดาวนี้ คำตอบต้องมีหลักฐานหรือความน่าเชื่อถือ", en: "The guardians ask what humanity brings to their system. Your answer needs evidence or credibility." },
+      options: [
+        { label: { th: "เปิดคลังวัฒนธรรมเจรจาพันธมิตร", en: "Open the archive and negotiate" }, need: { module: "archive", stat: "trust", min: 3 }, lock: { th: "ต้องมีคลังการทูตและความเชื่อใจ 3", en: "Requires Archive and TRUST 3" }, effect: { energy: -1, trust: 3, intel: 1 }, flag: "accord" },
+        { label: { th: "เปิดเผยหลักฐานจากสถานีร้าง", en: "Disclose the station evidence" }, need: { flag: "blackbox" }, lock: { th: "ต้องมีกล่องข้อมูลจากสถานีร้าง", en: "Requires the black box" }, effect: { fuel: -1, trust: 2, intel: 2 }, flag: "truth" },
+        { label: { th: "บีบบังคับให้ส่งพิกัดทางลัด", en: "Coerce coordinates by force" }, effect: { fuel: 2, trust: -3, crew: -1 }, flag: "hostile" }
+      ]
+    },
+    {
+      title: { th: "เอกฐานเปิดช่องทางสุดท้าย", en: "THE SINGULARITY OPENS ONCE" },
+      text: { th: "คุณต้องตัดสินว่าภารกิจนี้มีไว้ร่วมอนาคต ส่งความจริงกลับบ้าน หรือเพียงเอาตัวรอด", en: "Choose whether this mission shares a future, returns the truth, or merely survives." },
+      options: [
+        { label: { th: "เปิดประตูร่วมกับพันธมิตร", en: "Open a shared gateway" }, need: { flag: "accord", stat: "energy", min: 5 }, lock: { th: "ต้องมีข้อตกลงและพลังงาน 5", en: "Requires Accord and ENERGY 5" }, effect: { energy: -3, trust: 2, intel: 2 }, flag: "shared" },
+        { label: { th: "ส่งข้อมูลกลับโลกก่อนถอนตัว", en: "Transmit evidence and withdraw" }, need: { stat: "intel", min: 5 }, lock: { th: "ต้องมีข้อมูลอย่างน้อย 5", en: "Requires INTEL 5" }, effect: { fuel: -2, trust: 1 }, flag: "returned" },
+        { label: { th: "เผาทรัพยากรทั้งหมดเพื่อกลับบ้าน", en: "Burn everything for home" }, effect: { fuel: -3, hull: -2 }, flag: "escaped" }
+      ]
+    }
+  ];
+  const consequences = [
+    { at: 2, test: state => state.flags.has("volatile") && !hasModule("shield"), effect: { hull: -2 }, th: "แกนควอนตัมไม่เสถียรทำให้โครงยานแตกร้าว", en: "Unshielded quantum instability fractures the hull." },
+    { at: 2, test: state => state.flags.has("late"), effect: { trust: -1 }, th: "การมาถึงล่าช้าทำให้ผู้ส่ง SOS หมดศรัทธา", en: "Your delayed arrival erodes trust among the stranded." },
+    { at: 3, test: state => state.flags.has("rescued") && hasModule("medbay"), effect: { crew: 1, trust: 1 }, th: "เมดเบย์รักษาผู้รอดชีวิต พวกเขากลายเป็นพันธมิตร", en: "The medbay saves survivors who become allies." },
+    { at: 4, test: state => state.flags.has("exploited"), effect: { trust: -2 }, th: "บันทึกการรื้อสถานีแพร่กระจายก่อนการพบอารยธรรม", en: "Records of stripping the station reach first contact." },
+    { at: 4, test: state => state.flags.has("cure"), effect: { trust: 2 }, th: "ความเมตตาต่อสิ่งมีชีวิตบนดาวน้ำแข็งถูกสังเกตเห็น", en: "Your care for alien life is observed and respected." },
+    { at: 5, test: state => state.flags.has("rationed"), effect: { crew: -1 }, th: "การปันส่วนยืดเยื้อทำให้ลูกเรืออ่อนล้าในช่วงวิกฤต", en: "Long rationing exhausts the crew at the final threshold." }
   ];
   const state = {
-    lang: "th", accent: "#24e9ff", pilot: "NOVA", started: false, mode: "idle",
-    modules: [], drag: null, particles: [], timers: [], launchAt: 0,
-    fx: true, voice: true, music: true, audio: null, musicTimer: null, rendering: false
+    lang: "th", accent: "#24e9ff", pilot: "NOVA", mode: "idle", slots: [null, null, null], stats: { ...baseStats },
+    flags: new Set(), history: [], turn: 0, drag: null, particles: [], timers: [], audio: null, musicTimer: null,
+    music: true, voice: true, fx: true, rendering: false
   };
-  const stars = Array.from({ length: 70 }, () => ({ x: Math.random() * width, y: Math.random() * height, r: Math.random() * 2 + .4, v: Math.random() * .3 + .08 }));
+  const stars = Array.from({ length: 64 }, () => ({ x: Math.random() * width, y: Math.random() * height, r: .5 + Math.random() * 2, v: .05 + Math.random() * .23 }));
+  const bayPoints = [180, 360, 540].map(x => ({ x, y: 340 }));
+  const rackPoints = modules.map((module, index) => ({ x: 130 + (index % 3) * 230, y: 445 + Math.floor(index / 3) * 96 }));
 
-  function translate() {
-    const text = copy[state.lang];
-    document.documentElement.lang = state.lang;
-    elements.lang.textContent = state.lang === "th" ? "EN" : "TH";
-    elements.tag.textContent = text.tag;
-    elements.title.innerHTML = text.title;
-    elements.lead.textContent = text.lead;
-    elements["palette-label"].textContent = text.palette;
-    elements["pilot-label"].textContent = text.pilot;
-    elements.start.textContent = text.start;
-    elements.again.textContent = text.again;
-    elements.tip.textContent = text.tip;
-    setStatus({ idle: text.status, build: text.status, ready: text.complete, launch: text.launch, done: text.complete }[state.mode]);
-    if (!elements.complete.hidden) elements.award.innerHTML = text.award(state.pilot);
+  function language(value) { return typeof value === "object" ? value[state.lang] : value; }
+  function moduleById(id) { return modules.find(module => module.id === id); }
+  function hasModule(id) { return state.slots.includes(id); }
+  function formatDelta(delta, lang = state.lang) {
+    return Object.entries(delta).map(([key, value]) => `${statNames[lang][key]} ${value > 0 ? "+" : ""}${value}`).join(" · ");
   }
-
   function setStatus(message) {
-    elements.status.textContent = message;
-    elements.announce.textContent = message;
+    ui.status.textContent = message;
+    ui.announce.textContent = message;
   }
-
-  function reset() {
-    state.timers.forEach(clearTimeout);
-    state.timers = [];
-    state.mode = "build";
-    state.drag = null;
-    state.particles = [];
-    state.modules = slots.map((slot, index) => ({ ...slot, homeX: 112 + index * 166, homeY: 728, x: 112 + index * 166, y: 728, placed: false }));
-    state.modules.sort(() => Math.random() - .5).forEach((module, index) => {
-      module.homeX = module.x = 112 + index * 166;
-    });
-    elements.complete.hidden = true;
-    elements.score.textContent = "0 / 4";
-    setStatus(copy[state.lang].status);
+  function translate() {
+    const text = words[state.lang];
+    document.documentElement.lang = state.lang;
+    ui.lang.textContent = state.lang === "th" ? "EN" : "TH";
+    ui.tag.textContent = text.tag;
+    ui.title.innerHTML = text.title;
+    ui.lead.textContent = text.lead;
+    ui["palette-label"].textContent = text.palette;
+    ui["pilot-label"].textContent = text.pilot;
+    ui["resource-title"].textContent = text.resource;
+    ui["log-title"].textContent = text.log;
+    ui.start.textContent = text.start;
+    ui.deploy.textContent = text.deploy;
+    ui.again.textContent = text.replay;
+    ui.tip.textContent = text.tip;
+    if (state.mode === "idle") setStatus(text.idle);
+    if (state.mode === "loadout") setStatus(text.build);
+    renderStats();
+    renderLog();
+    if (state.mode === "event") renderEvent();
+    if (state.mode === "ended") renderEnding();
     animate();
   }
-
-  function start() {
-    state.started = true;
-    elements.start.hidden = true;
-    initAudio();
-    reset();
-    sound("start");
-    speak(state.lang === "th" ? "เริ่มภารกิจ" : "Start mission");
+  function renderStats(changed = []) {
+    ui.stats.replaceChildren(...statKeys.map(key => {
+      const card = document.createElement("div");
+      card.className = `stat ${state.stats[key] <= 2 ? "low" : ""} ${changed.includes(key) ? "changed" : ""}`;
+      card.innerHTML = `<header><span>${statNames[state.lang][key]}</span><strong>${state.stats[key]}</strong></header><div class="meter"><i style="width:${Math.min(state.stats[key], 12) / 12 * 100}%"></i></div>`;
+      return card;
+    }));
   }
-
-  function schedule(action, delay) {
-    state.timers.push(setTimeout(action, delay));
+  function renderLog() {
+    if (!state.history.length) {
+      ui.log.innerHTML = `<p class="empty">${words[state.lang].empty}</p>`;
+      return;
+    }
+    ui.log.replaceChildren(...state.history.slice().reverse().map(item => {
+      const entry = document.createElement("div");
+      entry.className = `entry ${item.type || ""}`;
+      entry.innerHTML = `<b>${language(item.title)}</b>${language(item.detail)}`;
+      return entry;
+    }));
   }
-
-  function finish() {
-    state.mode = "ready";
-    setStatus(copy[state.lang].complete);
-    sound("complete");
-    speak(copy[state.lang].complete);
-    schedule(() => {
-      state.mode = "launch";
-      state.launchAt = performance.now();
-      sound("launch");
-      speak(copy[state.lang].launch);
-      if (navigator.vibrate) navigator.vibrate([40, 30, 80]);
-    }, 950);
-    schedule(() => {
-      state.mode = "done";
-      elements.award.innerHTML = copy[state.lang].award(state.pilot);
-      elements.complete.hidden = false;
-    }, 3400);
+  function applyDelta(delta) {
+    Object.entries(delta).forEach(([key, value]) => {
+      state.stats[key] = Math.max(0, Math.min(12, state.stats[key] + value));
+    });
+    renderStats(Object.keys(delta));
   }
-
-  function emit(x, y, color = state.accent, count = 18) {
-    for (let index = 0; index < count; index += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.2 + Math.random() * 5;
-      state.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 38 + Math.random() * 25, size: 2 + Math.random() * 5, color });
+  function initializeLoadout() {
+    state.mode = "loadout";
+    state.slots = [null, null, null];
+    state.stats = { ...baseStats };
+    state.flags = new Set();
+    state.history = [];
+    state.turn = 0;
+    state.drag = null;
+    state.particles = [];
+    ui.start.hidden = true;
+    ui.deploy.hidden = false;
+    ui.deploy.disabled = true;
+    ui["setup-actions"].classList.add("planning");
+    ui.decision.hidden = true;
+    ui.complete.hidden = true;
+    ui.phase.textContent = "LOADOUT";
+    setStatus(words[state.lang].build);
+    renderStats();
+    renderLog();
+    animate();
+  }
+  function recalculateLoadout() {
+    state.stats = { ...baseStats };
+    state.slots.filter(Boolean).forEach(id => Object.entries(moduleById(id).delta).forEach(([key, value]) => state.stats[key] += value));
+    statKeys.forEach(key => { state.stats[key] = Math.max(0, Math.min(12, state.stats[key])); });
+    ui.deploy.disabled = state.slots.filter(Boolean).length !== 3;
+    renderStats();
+  }
+  function commitLoadout() {
+    if (ui.deploy.disabled) return;
+    state.mode = "event";
+    state.slots.filter(Boolean).forEach(id => state.flags.add(id));
+    const equipment = {
+      th: state.slots.map(id => moduleById(id).th).join(" / "),
+      en: state.slots.map(id => moduleById(id).en).join(" / ")
+    };
+    const totals = state.slots.reduce((all, id) => {
+      Object.entries(moduleById(id).delta).forEach(([key, value]) => { all[key] = (all[key] || 0) + value; });
+      return all;
+    }, {});
+    state.history.push({ title: { th: "ยืนยัน Loadout", en: "LOADOUT COMMITTED" }, detail: { th: `${equipment.th} · ${formatDelta(totals, "th")}`, en: `${equipment.en} · ${formatDelta(totals, "en")}` } });
+    ui["setup-actions"].hidden = true;
+    sound("launch");
+    speak(state.lang === "th" ? "เริ่มภารกิจ" : "Mission launched");
+    renderLog();
+    renderEvent();
+  }
+  function permitted(choice) {
+    const need = choice.need;
+    if (!need) return true;
+    return (!need.module || hasModule(need.module)) && (!need.flag || state.flags.has(need.flag)) && (!need.stat || state.stats[need.stat] >= need.min);
+  }
+  function renderEvent() {
+    const text = words[state.lang];
+    const event = events[state.turn];
+    if (!event) return renderEnding();
+    ui.decision.hidden = false;
+    ui.complete.hidden = true;
+    ui.phase.textContent = `PHASE ${state.turn + 1}/5`;
+    setStatus(language(event.title));
+    ui.chapter.textContent = text.chapter(state.turn + 1);
+    ui["event-title"].textContent = language(event.title);
+    ui["event-text"].textContent = language(event.text);
+    ui.options.replaceChildren(...event.options.map(choice => {
+      const enabled = permitted(choice);
+      const button = document.createElement("button");
+      button.className = "option";
+      button.disabled = !enabled;
+      const result = enabled ? formatDelta(choice.effect) : `${text.locked}${language(choice.lock)}`;
+      button.innerHTML = `<strong>${language(choice.label)}</strong><small>${result}</small>`;
+      button.addEventListener("click", () => decide(choice));
+      return button;
+    }));
+  }
+  function resolveConsequences() {
+    consequences.filter(rule => rule.at === state.turn && rule.test(state)).forEach(rule => {
+      applyDelta(rule.effect);
+      state.history.push({ type: "consequence", title: { th: words.th.consequence, en: words.en.consequence }, detail: { th: `${rule.th} · ${formatDelta(rule.effect, "th")}`, en: `${rule.en} · ${formatDelta(rule.effect, "en")}` } });
+      sound("warning");
+    });
+  }
+  function collapsed() {
+    return statKeys.slice(0, 4).find(key => state.stats[key] <= 0);
+  }
+  function decide(choice) {
+    applyDelta(choice.effect);
+    state.flags.add(choice.flag);
+    state.history.push({ title: choice.label, detail: { th: formatDelta(choice.effect, "th"), en: formatDelta(choice.effect, "en") } });
+    emit(width / 2, 245, state.accent, 22);
+    sound("decision");
+    state.turn += 1;
+    resolveConsequences();
+    renderLog();
+    const failure = collapsed();
+    if (failure || state.turn === events.length) {
+      finish(failure);
+    } else {
+      renderEvent();
     }
   }
-
+  function outcome(failure) {
+    if (failure) return {
+      title: { th: words.th.lost, en: words.en.lost },
+      detail: { th: `${statNames.th[failure]}ลดลงถึงศูนย์ ภารกิจของ ${state.pilot} ต้องยุติก่อนถึงจุดหมาย`, en: `${statNames.en[failure]} reached zero. ${state.pilot}'s mission cannot proceed.` }
+    };
+    if (state.flags.has("shared") && state.stats.trust >= 7 && state.stats.crew >= 5) return {
+      title: { th: "ข้อตกลงข้ามดวงดาว", en: "INTERSTELLAR ACCORD" },
+      detail: { th: `${state.pilot} สร้างประตูร่วมกับอารยธรรมใหม่โดยมีลูกเรือและความเชื่อใจค้ำประกัน`, en: `${state.pilot} opens a shared future, backed by crew survival and earned trust.` }
+    };
+    if (state.flags.has("returned") && state.stats.intel >= 6) return {
+      title: { th: "ผู้ถือความจริงกลับโลก", en: "WITNESS OF THE VOID" },
+      detail: { th: "หลักฐานที่คุณเลือกเก็บเปลี่ยนความเข้าใจของมนุษยชาติ แม้พันธมิตรจะยังไม่ถือกำเนิด", en: "The evidence you preserved changes humanity, though no alliance was secured." }
+    };
+    if (state.flags.has("hostile")) return {
+      title: { th: "ชัยชนะอย่างโดดเดี่ยว", en: "SOVEREIGN EXILE" },
+      detail: { th: "ยานกลับรอดมาได้ แต่การบีบบังคับทำให้ระบบดาวปิดประตูต่อมนุษย์", en: "The ship survives, but coercion closes this system to humanity." }
+    };
+    return {
+      title: { th: "การกลับบ้านที่มีราคา", en: "PYRRHIC RETURN" },
+      detail: { th: "คุณรอดกลับมา แต่ทางเลือกที่สะสมไว้ไม่พอจะเปิดอนาคตใหม่", en: "You return alive, but accumulated choices cannot open a new future." }
+    };
+  }
+  function finish(failure) {
+    state.mode = "ended";
+    state.failure = failure;
+    state.result = outcome(failure);
+    ui.decision.hidden = true;
+    ui.complete.hidden = false;
+    ui.phase.textContent = "OUTCOME";
+    setStatus(words[state.lang].ended);
+    sound(failure ? "warning" : "complete");
+    speak(language(state.result.title));
+    renderEnding();
+  }
+  function renderEnding() {
+    ui["result-kicker"].textContent = words[state.lang].ending;
+    ui.award.textContent = language(state.result.title);
+    ui.summary.textContent = language(state.result.detail);
+  }
   function initAudio() {
     if (!state.audio) state.audio = new (window.AudioContext || window.webkitAudioContext)();
     state.audio.resume();
     music();
   }
-
-  function note(frequency, duration, type = "sine", volume = .045, delay = 0) {
+  function note(frequency, duration, wave = "sine", volume = .04, delay = 0) {
     if (!state.audio) return;
     const oscillator = state.audio.createOscillator();
     const gain = state.audio.createGain();
-    oscillator.type = type;
+    oscillator.type = wave;
     oscillator.frequency.setValueAtTime(frequency, state.audio.currentTime + delay);
     gain.gain.setValueAtTime(.001, state.audio.currentTime + delay);
-    gain.gain.exponentialRampToValueAtTime(volume, state.audio.currentTime + delay + .02);
+    gain.gain.exponentialRampToValueAtTime(volume, state.audio.currentTime + delay + .015);
     gain.gain.exponentialRampToValueAtTime(.001, state.audio.currentTime + delay + duration);
     oscillator.connect(gain).connect(state.audio.destination);
     oscillator.start(state.audio.currentTime + delay);
-    oscillator.stop(state.audio.currentTime + delay + duration + .05);
+    oscillator.stop(state.audio.currentTime + delay + duration + .04);
   }
-
   function sound(type) {
     if (!state.fx || !state.audio) return;
-    const notes = {
-      start: [[220, .12, "sawtooth"], [440, .18, "triangle", .08]],
-      pickup: [[260, .08, "triangle"]],
-      wrong: [[135, .15, "sawtooth"]],
-      lock: [[420, .08, "square"], [840, .2, "sine", .08]],
-      complete: [[392, .16], [523, .16, "triangle", .09], [784, .42, "sine", .18]],
-      launch: [[70, .8, "sawtooth", .14], [120, 1.1, "triangle", .18]]
+    const score = {
+      pickup: [[245, .07, "triangle", .035]], drop: [[430, .08, "square", .038], [700, .12, "sine", .03]],
+      launch: [[82, .6, "sawtooth", .11], [164, .6, "triangle", .08]], decision: [[310, .1, "triangle", .045], [470, .12, "sine", .04]],
+      warning: [[128, .16, "sawtooth", .045], [104, .2, "triangle", .035]], complete: [[392, .15, "sine", .06], [523, .2, "triangle", .06], [784, .4, "sine", .07]]
     }[type] || [];
-    notes.forEach(([frequency, duration, wave = "sine", volume = .045], index) => note(frequency, duration, wave, volume, index * .09));
+    score.forEach(([frequency, duration, wave, volume], index) => note(frequency, duration, wave, volume, index * .09));
   }
-
   function music() {
     clearInterval(state.musicTimer);
     if (!state.music || !state.audio) return;
     let beat = 0;
-    state.musicTimer = setInterval(() => {
-      if (state.music) note([110, 138.6, 164.8, 220][beat++ % 4], .5, "sine", .018);
-    }, 560);
+    state.musicTimer = setInterval(() => note([98, 123.5, 146.8, 196][beat++ % 4], .48, "sine", .014), 600);
   }
-
   function speak(message) {
     if (!state.voice || !("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message.replace(/<br>/g, " "));
+    const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = state.lang === "th" ? "th-TH" : "en-US";
-    utterance.rate = 1.02;
-    utterance.pitch = 1.1;
+    utterance.rate = 1.04;
     speechSynthesis.speak(utterance);
   }
-
+  function emit(x, y, color, amount) {
+    for (let index = 0; index < amount; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1 + Math.random() * 4;
+      state.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 30 + Math.random() * 26, size: 2 + Math.random() * 4, color });
+    }
+    animate();
+  }
   function pointer(event) {
     const bounds = canvas.getBoundingClientRect();
     return { x: (event.clientX - bounds.left) * width / bounds.width, y: (event.clientY - bounds.top) * height / bounds.height };
   }
-
-  function inside(point, item, padding = 0) {
-    return Math.abs(point.x - item.x) < item.w / 2 + padding && Math.abs(point.y - item.y) < item.h / 2 + padding;
+  function itemPosition(id) {
+    const bay = state.slots.indexOf(id);
+    return bay >= 0 ? bayPoints[bay] : rackPoints[modules.findIndex(module => module.id === id)];
   }
-
+  function inside(point, position, w = 205, h = 88) {
+    return Math.abs(point.x - position.x) < w / 2 && Math.abs(point.y - position.y) < h / 2;
+  }
   canvas.addEventListener("pointerdown", event => {
-    if (state.mode !== "build") return;
+    if (state.mode !== "loadout") return;
     const point = pointer(event);
-    state.drag = [...state.modules].reverse().find(module => !module.placed && inside(point, { ...module, w: 126, h: 66 }, 8));
-    if (state.drag) {
+    const chosen = [...modules].reverse().find(module => inside(point, itemPosition(module.id)));
+    if (chosen) {
+      state.drag = { id: chosen.id, ...point };
       sound("pickup");
-      state.drag.x = point.x;
-      state.drag.y = point.y;
     }
   });
   window.addEventListener("pointermove", event => {
@@ -190,61 +379,51 @@
   });
   window.addEventListener("pointerup", event => {
     if (!state.drag) return;
-    const module = state.drag;
-    const target = slots.find(slot => inside(pointer(event), slot, 18));
-    if (target && target.id === module.id) {
-      module.placed = true;
-      module.x = target.x;
-      module.y = target.y;
-      emit(target.x, target.y);
-      sound("lock");
-      speak(copy[state.lang].modules[module.id]);
-      const placed = state.modules.filter(item => item.placed).length;
-      elements.score.textContent = `${placed} / 4`;
-      setStatus(`${copy[state.lang].correct} · ${copy[state.lang].modules[module.id]}`);
-      if (placed === slots.length) finish();
-    } else {
-      module.x = module.homeX;
-      module.y = module.homeY;
-      sound("wrong");
-      setStatus(copy[state.lang].retry);
+    const point = pointer(event);
+    const oldSlot = state.slots.indexOf(state.drag.id);
+    const newSlot = bayPoints.findIndex(bay => inside(point, bay, 215, 96));
+    if (oldSlot >= 0) state.slots[oldSlot] = null;
+    if (newSlot >= 0) {
+      const replaced = state.slots[newSlot];
+      state.slots[newSlot] = state.drag.id;
+      if (replaced && oldSlot >= 0) state.slots[oldSlot] = replaced;
+      sound("drop");
+      emit(bayPoints[newSlot].x, bayPoints[newSlot].y, state.accent, 13);
     }
     state.drag = null;
+    recalculateLoadout();
   });
-  window.addEventListener("pointercancel", () => {
-    if (!state.drag) return;
-    state.drag.x = state.drag.homeX;
-    state.drag.y = state.drag.homeY;
-    state.drag = null;
-  });
-
-  document.querySelector("#palette").addEventListener("click", event => {
+  window.addEventListener("pointercancel", () => { state.drag = null; });
+  document.getElementById("palette").addEventListener("click", event => {
     const button = event.target.closest("[data-color]");
     if (!button) return;
     document.querySelectorAll(".swatch").forEach(item => item.classList.toggle("active", item === button));
     state.accent = button.dataset.color;
     document.documentElement.style.setProperty("--accent", state.accent);
-    emit(360, 402, state.accent, 28);
-    if (state.started) sound("pickup");
+    emit(width / 2, 225, state.accent, 20);
   });
-  document.querySelector("#pilot").addEventListener("click", event => {
+  document.getElementById("pilot").addEventListener("click", event => {
     const button = event.target.closest("[data-name]");
     if (!button) return;
     document.querySelectorAll(".call").forEach(item => item.classList.toggle("active", item === button));
     state.pilot = button.dataset.name;
-    if (state.started) speak(state.pilot);
+    if (state.mode !== "idle") speak(state.pilot);
   });
-  elements.lang.addEventListener("click", () => { state.lang = state.lang === "th" ? "en" : "th"; translate(); });
-  ["music", "voice", "fx"].forEach(key => elements[key].addEventListener("click", () => {
+  ui.lang.addEventListener("click", () => { state.lang = state.lang === "th" ? "en" : "th"; translate(); });
+  ["music", "voice", "fx"].forEach(key => ui[key].addEventListener("click", () => {
     state[key] = !state[key];
-    elements[key].classList.toggle("active", state[key]);
-    elements[key].setAttribute("aria-pressed", state[key]);
+    ui[key].classList.toggle("active", state[key]);
+    ui[key].setAttribute("aria-pressed", state[key]);
     if (key === "music") music();
     if (key === "voice" && !state.voice && "speechSynthesis" in window) speechSynthesis.cancel();
   }));
-  elements.start.addEventListener("click", start);
-  elements.again.addEventListener("click", () => { reset(); sound("start"); });
-
+  ui.start.addEventListener("click", () => { initAudio(); initializeLoadout(); sound("decision"); });
+  ui.deploy.addEventListener("click", commitLoadout);
+  ui.again.addEventListener("click", () => {
+    ui["setup-actions"].hidden = false;
+    initializeLoadout();
+    sound("decision");
+  });
   function rounded(x, y, w, h, radius) {
     x -= w / 2;
     y -= h / 2;
@@ -260,162 +439,122 @@
     context.quadraticCurveTo(x, y, x + radius, y);
     context.closePath();
   }
-
-  function text(value, x, y, size, color = "#fff", align = "center") {
-    context.fillStyle = color;
-    context.textAlign = align;
+  function label(value, x, y, size, color = "#fff") {
     context.font = `800 ${size}px Inter, system-ui`;
+    context.textAlign = "center";
+    context.fillStyle = color;
     context.fillText(value, x, y);
   }
-
   function backdrop(time) {
     const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, "#060925");
-    gradient.addColorStop(.5, "#101342");
-    gradient.addColorStop(1, "#06081c");
+    gradient.addColorStop(0, "#070925");
+    gradient.addColorStop(.65, "#10143c");
+    gradient.addColorStop(1, "#060719");
     context.fillStyle = gradient;
     context.fillRect(0, 0, width, height);
     stars.forEach(star => {
       star.y = (star.y + star.v) % height;
-      context.globalAlpha = .35 + Math.sin(time / 550 + star.x) * .3;
-      context.fillStyle = "#d8eeff";
-      context.beginPath();
-      context.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-      context.fill();
+      context.globalAlpha = .35 + Math.sin(time / 560 + star.x) * .28;
+      context.fillStyle = "#ddf2ff";
+      context.beginPath(); context.arc(star.x, star.y, star.r, 0, Math.PI * 2); context.fill();
     });
     context.globalAlpha = 1;
-    context.strokeStyle = "#2843773b";
-    for (let y = 480; y < height; y += 36) {
-      context.beginPath();
-      context.moveTo(0, y);
-      context.lineTo(width, y);
-      context.stroke();
-    }
+    const planet = context.createRadialGradient(584, 100, 5, 584, 100, 52);
+    planet.addColorStop(0, "#f596ff"); planet.addColorStop(.48, "#733be7"); planet.addColorStop(1, "#121747");
+    context.fillStyle = planet;
+    context.beginPath(); context.arc(584, 100, 35, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = `${state.accent}50`;
+    context.beginPath(); context.ellipse(584, 100, 76, 25, time / 14000, 0, Math.PI * 2); context.stroke();
+  }
+  function ship(time) {
     context.save();
-    context.translate(590, 110);
-    context.rotate(time / 14000);
-    context.strokeStyle = `${state.accent}45`;
+    context.translate(360, 190 + Math.sin(time / 700) * 3);
+    context.shadowColor = state.accent;
+    context.shadowBlur = 22;
+    context.fillStyle = "#122148";
+    context.strokeStyle = state.accent;
     context.lineWidth = 2;
     context.beginPath();
-    context.ellipse(0, 0, 93, 32, .3, 0, Math.PI * 2);
-    context.stroke();
-    const planet = context.createRadialGradient(-12, -15, 5, 0, 0, 34);
-    planet.addColorStop(0, "#f793ff");
-    planet.addColorStop(.5, "#743ee9");
-    planet.addColorStop(1, "#12164b");
-    context.fillStyle = planet;
-    context.beginPath();
-    context.arc(0, 0, 35, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-
-  function robot(time) {
-    context.save();
-    context.shadowColor = state.accent;
-    context.shadowBlur = 16 + Math.sin(time / 220) * 4;
-    context.strokeStyle = `${state.accent}70`;
-    context.fillStyle = "#101936";
-    context.lineWidth = 3;
-    rounded(360, 268, 218, 116, 30); context.fill(); context.stroke();
-    rounded(360, 410, 176, 180, 34); context.fill(); context.stroke();
-    rounded(286, 410, 22, 114, 12); context.fill(); context.stroke();
-    rounded(434, 410, 22, 114, 12); context.fill(); context.stroke();
-    rounded(317, 531, 38, 75, 14); context.fill(); context.stroke();
-    rounded(403, 531, 38, 75, 14); context.fill(); context.stroke();
-    context.shadowBlur = 0;
-    slots.forEach(slot => {
-      const filled = state.modules.find(module => module.id === slot.id && module.placed);
-      rounded(slot.x, slot.y, slot.w, slot.h, 17);
-      context.fillStyle = filled ? `${state.accent}38` : "#071126";
-      context.strokeStyle = filled ? state.accent : "#42608c";
-      context.setLineDash(filled ? [] : [6, 6]);
-      context.fill(); context.stroke();
-      context.setLineDash([]);
-      if (!filled) text(slot.icon, slot.x, slot.y + 8, 21, "#637da6");
-    });
-    context.restore();
-  }
-
-  function modules(time) {
-    state.modules.filter(module => !module.placed || module === state.drag).forEach(module => {
-      const hover = module === state.drag;
-      const bob = hover ? 0 : Math.sin(time / 300 + module.homeX) * 4;
-      context.save();
-      context.shadowColor = state.accent;
-      context.shadowBlur = hover ? 32 : 12;
-      rounded(module.x, module.y + bob, 126, 62, 17);
-      context.fillStyle = "#13214a";
-      context.strokeStyle = state.accent;
-      context.lineWidth = hover ? 3 : 2;
-      context.fill(); context.stroke();
-      text(module.icon, module.x, module.y + bob - 4, 18, state.accent);
-      text(copy[state.lang].modules[module.id], module.x, module.y + bob + 19, 9, "#d8e5ff");
-      context.restore();
-    });
-  }
-
-  function rocket(time) {
-    const progress = Math.min((time - state.launchAt) / 2100, 1);
-    const y = 500 - progress * 650;
-    if (state.mode === "launch") emit(360 + (Math.random() - .5) * 25, y + 115, "#ffac3c", 2);
-    context.save();
-    context.translate(360, y);
-    context.shadowColor = state.accent;
-    context.shadowBlur = 34;
-    context.fillStyle = "#eaf5ff";
-    context.beginPath();
-    context.moveTo(0, -95); context.quadraticCurveTo(62, -42, 48, 62); context.lineTo(-48, 62); context.quadraticCurveTo(-62, -42, 0, -95); context.fill();
+    context.moveTo(0, -72); context.lineTo(68, 48); context.lineTo(28, 38); context.lineTo(0, 67); context.lineTo(-28, 38); context.lineTo(-68, 48); context.closePath();
+    context.fill(); context.stroke();
     context.fillStyle = state.accent;
-    context.beginPath(); context.arc(0, -20, 18, 0, Math.PI * 2); context.fill();
-    context.fillStyle = "#ff4975";
-    context.beginPath(); context.moveTo(-48, 30); context.lineTo(-78, 80); context.lineTo(-34, 62); context.fill();
-    context.beginPath(); context.moveTo(48, 30); context.lineTo(78, 80); context.lineTo(34, 62); context.fill();
-    const fire = context.createLinearGradient(0, 58, 0, 146);
-    fire.addColorStop(0, "#fff16c"); fire.addColorStop(.4, "#ff643c"); fire.addColorStop(1, "#9d24ff00");
-    context.fillStyle = fire;
-    context.beginPath(); context.moveTo(-27, 60); context.lineTo(0, 145 + Math.sin(time / 35) * 16); context.lineTo(27, 60); context.fill();
+    context.beginPath(); context.arc(0, -9, 15, 0, Math.PI * 2); context.fill();
     context.restore();
-    text("LAUNCH // " + state.pilot, 360, 150, 18, state.accent);
   }
-
-  function drawParticles() {
+  function loadoutScreen(time) {
+    ship(time);
+    label(state.lang === "th" ? "ช่องบรรทุกจำกัด: เลือกเพียง 3 โมดูล" : "LIMITED PAYLOAD: SELECT ONLY 3 MODULES", 360, 282, 12, state.accent);
+    bayPoints.forEach((bay, index) => {
+      rounded(bay.x, bay.y, 210, 90, 14);
+      context.fillStyle = "#091127";
+      context.strokeStyle = state.slots[index] ? state.accent : "#435c84";
+      context.setLineDash(state.slots[index] ? [] : [6, 5]);
+      context.fill(); context.stroke(); context.setLineDash([]);
+      if (!state.slots[index]) label(`${words[state.lang].slot} ${index + 1}`, bay.x, bay.y + 4, 10, "#62749b");
+    });
+    modules.forEach(module => {
+      const point = state.drag?.id === module.id ? state.drag : itemPosition(module.id);
+      const loaded = state.slots.includes(module.id);
+      rounded(point.x, point.y, 210, 84, 14);
+      context.shadowColor = state.accent;
+      context.shadowBlur = state.drag?.id === module.id ? 26 : loaded ? 15 : 4;
+      context.fillStyle = loaded ? "#132749" : "#111936";
+      context.strokeStyle = loaded ? state.accent : "#2c4266";
+      context.fill(); context.stroke();
+      label(module.icon, point.x - 76, point.y + 5, 19, loaded ? state.accent : "#8293bb");
+      context.textAlign = "left";
+      context.font = "800 10px Inter, system-ui";
+      context.fillStyle = "#eff5ff";
+      context.fillText(language(module), point.x - 51, point.y - 7);
+      context.font = "700 9px Inter, system-ui";
+      context.fillStyle = loaded ? state.accent : "#93a3c6";
+      context.fillText(language(module.hint), point.x - 51, point.y + 15);
+      context.shadowBlur = 0;
+    });
+  }
+  function missionScreen(time) {
+    ship(time);
+    context.strokeStyle = `${state.accent}50`;
+    context.lineWidth = 2;
+    context.setLineDash([4, 9]);
+    context.beginPath(); context.moveTo(92, 302); context.bezierCurveTo(240, 200, 450, 420, 630, 265); context.stroke();
+    context.setLineDash([]);
+    for (let index = 0; index < 5; index += 1) {
+      const x = 114 + index * 122;
+      const y = 305 + Math.sin(index * 1.7) * 53;
+      const reached = index < state.turn;
+      context.fillStyle = reached ? state.accent : "#263452";
+      context.shadowColor = state.accent;
+      context.shadowBlur = reached ? 17 : 0;
+      context.beginPath(); context.arc(x, y, reached ? 10 : 7, 0, Math.PI * 2); context.fill();
+      label(String(index + 1), x, y + 29, 10, reached ? "#fff" : "#64759c");
+    }
+    context.shadowBlur = 0;
+    if (state.mode === "ended") label(language(state.result.title), 360, 497, 22, state.accent);
+  }
+  function particles() {
     state.particles = state.particles.filter(particle => particle.life-- > 0);
     state.particles.forEach(particle => {
-      particle.x += particle.vx;
-      particle.y += particle.vy;
-      particle.vy += .045;
-      context.globalAlpha = Math.min(particle.life / 22, 1);
-      context.fillStyle = particle.color;
-      context.shadowColor = particle.color;
-      context.shadowBlur = 16;
-      context.beginPath();
-      context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-      context.fill();
+      particle.x += particle.vx; particle.y += particle.vy; particle.vy += .04;
+      context.globalAlpha = Math.min(particle.life / 18, 1);
+      context.fillStyle = particle.color; context.shadowColor = particle.color; context.shadowBlur = 13;
+      context.beginPath(); context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); context.fill();
     });
-    context.globalAlpha = 1;
-    context.shadowBlur = 0;
+    context.globalAlpha = 1; context.shadowBlur = 0;
   }
-
   function render(time) {
     backdrop(time);
-    if (state.mode === "launch" || state.mode === "done") rocket(time);
-    else {
-      robot(time);
-      if (state.started) modules(time);
-      else text("ASSEMBLY DECK // STANDBY", 360, 700, 14, state.accent);
-    }
-    drawParticles();
-    if (state.mode === "done") state.rendering = false;
+    if (state.mode === "idle" || state.mode === "loadout") loadoutScreen(time);
+    else missionScreen(time);
+    particles();
+    if (state.mode === "ended" && state.particles.length === 0) state.rendering = false;
     else requestAnimationFrame(render);
   }
-
   function animate() {
     if (state.rendering) return;
     state.rendering = true;
     requestAnimationFrame(render);
   }
-
   translate();
   animate();
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
